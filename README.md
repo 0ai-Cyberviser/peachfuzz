@@ -191,3 +191,16 @@ PeachFuzz v0.4.6 adds exactly 100 individually named tests covering backend adap
 pytest -q tests/test_tool_matrix_100.py
 pytest -q
 ```
+
+## Live fuzz telemetry dashboard
+
+Aggregate local fuzz reports into dashboard-safe telemetry, then preview the docs dashboard from the repository root:
+
+```bash
+python scripts/build_summary.py --report-dir reports --output reports/summary.json
+python -m http.server 8091
+# open http://127.0.0.1:8091/docs/
+```
+
+`reports/summary.json` includes `runs`, `crashes`, `minimized`, `reproducers`, `targets`, and `generated_at`. It is built offline from local report files and does not include raw payload contents. The dashboard at `/docs/` reads `/reports/summary.json` when the HTTP server is started from the repository root.
+
