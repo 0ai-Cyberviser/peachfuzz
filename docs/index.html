@@ -54,7 +54,13 @@
     .small{font-size:14px}
     footer{padding:34px 0 54px;color:var(--mut);border-top:1px solid var(--line);background:rgba(0,0,0,.18)}
 
-    @media (max-width: 920px){.grid{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.two{grid-template-columns:1fr}}
+    .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:8px}
+    .metric{padding:20px}
+    .metric .label{color:var(--mut);font-size:13px;text-transform:uppercase;letter-spacing:.08em}
+    .metric .value{font-size:36px;font-weight:900;letter-spacing:-.04em;margin-top:6px}
+    .telemetry-meta{color:var(--mut);margin-top:16px}
+    @media (max-width: 920px){.grid{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.two{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}}
+
   </style>
 </head>
 <body>
@@ -69,6 +75,7 @@
           <a href="#stack">Stack</a>
           <a href="#workflow">Workflow</a>
           <a href="#safety">Safety</a>
+          <a href="#telemetry">Telemetry</a>
           <a href="#get">Get Started</a>
           <a href="https://github.com/0ai-Cyberviser/peachfuzz" target="_blank" rel="noopener">GitHub</a>
         </div>
@@ -179,6 +186,23 @@ peachtree build --source data/raw/peachfuzz.jsonl --dataset data/datasets/peachf
       </div>
     </section>
 
+
+    <section id="telemetry">
+      <div class="wrap">
+        <h2>Live fuzz telemetry</h2>
+        <p class="section-lead">Local-only metrics from <code>reports/summary.json</code>. Serve the repository root so this page can read <code>/reports/summary.json</code>. The summary contains counts and target names only — no raw payloads.</p>
+        <div class="metrics" id="telemetry-metrics">
+          <div class="card metric"><div class="label">Runs</div><div class="value" id="telemetry-runs">—</div></div>
+          <div class="card metric"><div class="label">Crashes</div><div class="value" id="telemetry-crashes">—</div></div>
+          <div class="card metric"><div class="label">Minimized</div><div class="value" id="telemetry-minimized">—</div></div>
+          <div class="card metric"><div class="label">Reproducers</div><div class="value" id="telemetry-reproducers">—</div></div>
+        </div>
+        <p class="telemetry-meta" id="telemetry-status">Loading telemetry…</p>
+        <p class="telemetry-meta" id="telemetry-targets"></p>
+        <p class="telemetry-meta" id="telemetry-generated"></p>
+      </div>
+    </section>
+
     <section id="safety">
       <div class="wrap">
         <h2>Safety posture</h2>
@@ -237,6 +261,44 @@ git clone https://github.com/0ai-Cyberviser/PeachTree
 
   <script>
     document.getElementById('y').textContent = String(new Date().getFullYear());
+
+    function setText(id, value) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = value;
+    }
+
+    function renderTelemetry(data) {
+      const num = (value) => (Number.isFinite(Number(value)) ? String(Number(value)) : '0');
+      setText('telemetry-runs', num(data.runs));
+      setText('telemetry-crashes', num(data.crashes));
+      setText('telemetry-minimized', num(data.minimized));
+      setText('telemetry-reproducers', num(data.reproducers));
+      const targets = Array.isArray(data.targets) ? data.targets.map(String) : [];
+      setText('telemetry-targets', targets.length ? 'Targets: ' + targets.join(', ') : 'Targets: none yet');
+      setText('telemetry-generated', data.generated_at ? 'Generated at: ' + String(data.generated_at) : '');
+      setText('telemetry-status', 'Loaded local telemetry from /reports/summary.json');
+    }
+
+    async function loadTelemetry() {
+      // Repo-root HTTP server path required by the dashboard preview docs.
+      const candidates = ['/reports/summary.json', '../reports/summary.json'];
+      for (const url of candidates) {
+        try {
+          const res = url === '/reports/summary.json'
+            ? await fetch('/reports/summary.json', { cache: 'no-store' })
+            : await fetch(url, { cache: 'no-store' });
+          if (!res.ok) continue;
+          const data = await res.json();
+          renderTelemetry(data);
+          return;
+        } catch (err) {
+          // Try the next local path. No network telemetry is sent.
+        }
+      }
+      setText('telemetry-status', 'No telemetry yet. From the repo root run: python scripts/build_summary.py --report-dir reports --output reports/summary.json, then serve with python -m http.server and open /docs/.');
+    }
+
+    loadTelemetry();
   </script>
 </body>
 </html>
